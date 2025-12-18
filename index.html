@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Who's Most Likely To - Group Game</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { background: linear-gradient(135deg, #6a11cb, #2575fc); color: white; min-height: 100vh; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .screen { display: none; background: rgba(255,255,255,0.1); border-radius: 15px; padding: 25px; margin: 20px 0; }
+        .screen.active { display: block; }
+        h1 { text-align: center; margin-bottom: 20px; }
+        .tab { display: inline-block; padding: 12px 24px; margin: 5px; background: rgba(255,255,255,0.2); border-radius: 10px; cursor: pointer; }
+        .tab.active { background: #FF416C; font-weight: bold; }
+        .question { margin: 20px 0; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 10px; }
+        .friend-btn { display: inline-block; padding: 10px 15px; margin: 5px; background: rgba(255,255,255,0.2); border-radius: 8px; cursor: pointer; }
+        .friend-btn.selected { background: #FF416C; }
+        button { background: #FF416C; color: white; border: none; padding: 15px; border-radius: 10px; width: 100%; margin: 10px 0; font-size: 1.1rem; cursor: pointer; }
+        .chart { display: flex; align-items: center; margin: 10px 0; }
+        .bar { flex: 1; height: 25px; background: rgba(255,255,255,0.2); border-radius: 5px; overflow: hidden; }
+        .fill { height: 100%; background: #4ECDC4; border-radius: 5px; }
+        .fill.winner { background: #FF416C; }
+        .percent { width: 60px; text-align: right; font-weight: bold; color: #FFD166; }
+        .vote-count { font-size: 0.8rem; opacity: 0.8; margin-left: 5px; }
+        .total-display { text-align: center; margin: 15px 0; padding: 10px; background: rgba(0,0,0,0.3); border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <span class="tab active" onclick="showScreen('submit')">Submit Answers</span>
+            <span class="tab" onclick="showScreen('results')">View Results</span>
+            <span class="tab" onclick="showScreen('share')">Share</span>
+        </div>
+        
+        <!-- SUBMIT SCREEN -->
+        <div id="submit" class="screen active">
+            <h1>Submit Your Answers</h1>
+            <input type="text" id="name" placeholder="Your Name" style="width:100%; padding:15px; border-radius:10px; border:none; margin:10px 0; font-size:1.1rem;">
+            <div id="questions"></div>
+            <button onclick="submit()">Submit Answers</button>
+            <p id="msg" style="text-align:center; display:none; color:#4ECDC4;">✓ Submitted! Tell friends to use SAME link!</p>
+        </div>
+        
+        <!-- RESULTS SCREEN -->
+        <div id="results" class="screen">
+            <h1>Group Results</h1>
+            <div class="total-display" id="total-votes">Total submissions: 0</div>
+            <div id="results-container"></div>
+        </div>
+        
+        <!-- SHARE SCREEN -->
+        <div id="share" class="screen">
+            <h1>How to Share</h1>
+            <div style="background:rgba(0,0,0,0.3); padding:15px; border-radius:10px; margin:15px 0;">
+                <strong>⚠️ IMPORTANT:</strong> Everyone must open the <strong>SAME LINK</strong> to see combined results!
+            </div>
+            <div style="background:white; color:black; padding:15px; border-radius:10px; font-family:monospace; word-break:break-all;">
+                <strong>Link to share:</strong><br>
+                <span id="filepath">https://yourusername.github.io/friendgame</span>
+            </div>
+            <button onclick="copyText()">📋 Copy Instructions</button>
+            <p id="copied" style="display:none; text-align:center; color:#4ECDC4;">Copied!</p>
+        </div>
+    </div>
+
+    <script>
+        // SIMPLE VERSION THAT WORKS
+        const friends = ["Raghava","Dhairya","Raunak","Kshiraj","Daksh","Ekansh","Akshita","Ira","Tishya"];
+        const questions = [
+            "Get arrested","Be broke","Become famous","Kill someone","Jump off a cliff",
+            "Live at parents until 35","Throw ice cream","Move abroad","Start van life",
+            "Crash parent's car","Steal something","Be Dior ambassador","Fake age for club",
+            "Cheat on test","Skip school","Cry for no reason","Ask stranger dumb question",
+            "Crush on teacher","Cheat in Monopoly","Die in zombie apocalypse","Be president",
+            "Travel world","Start business","Share embarrassing story"
+        ];
+        
+        // Load questions
+        function loadQuestions() {
+            let html = '';
+            questions.forEach((q, i) => {
+                html += `<div class="question"><strong>${i+1}. ${q}</strong><br>`;
+                friends.forEach(f => {
+                    html += `<span class="friend-btn" data-q="${i}" data-f="${f}" onclick="select(this)">${f}</span>`;
+                });
+                html += '</div>';
+            });
+            document.getElementById('questions').innerHTML = html;
+        }
+        
+        // Selection
+        let answers = {};
+        function select(el) {
+            const q = el.getAttribute('data-q');
+            const f = el.getAttribute('data-f');
+            
+            // Clear other selections for this question
+            document.querySelectorAll(`[data-q="${q}"]`).forEach(e => e.classList.remove('selected'));
+            el.classList.add('selected');
+            
+            answers[questions[q]] = f;
+        }
+        
+        // Submit
+        function submit() {
+            const name = document.getElementById('name').value.trim();
+            if(!name) { alert("Enter name!"); return; }
+            if(Object.keys(answers).length !== questions.length) { alert("Answer all questions!"); return; }
+            
+            // Save to localStorage
+            const submission = { name, answers, time: new Date().toISOString() };
+            let all = JSON.parse(localStorage.getItem('gameSubmissions') || '[]');
+            all.push(submission);
+            localStorage.setItem('gameSubmissions', JSON.stringify(all));
+            
+            document.getElementById('msg').style.display = 'block';
+            setTimeout(() => {
+                answers = {};
+                document.querySelectorAll('.friend-btn').forEach(e => e.classList.remove('selected'));
+                document.getElementById('name').value = '';
+                document.getElementById('msg').style.display = 'none';
+            }, 2000);
+            
+            updateResults();
+        }
+        
+        // Show results with percentages
+        function updateResults() {
+            const all = JSON.parse(localStorage.getItem('gameSubmissions') || '[]');
+            document.getElementById('total-votes').innerHTML = `Total submissions: <strong>${all.length}</strong>`;
+            
+            let html = '';
+            
+            // Calculate results
+            let results = {};
+            questions.forEach(q => {
+                results[q] = {};
+                friends.forEach(f => results[q][f] = 0);
+            });
+            
+            all.forEach(sub => {
+                Object.entries(sub.answers).forEach(([q, f]) => {
+                    if(results[q] && results[q][f] !== undefined) results[q][f]++;
+                });
+            });
+            
+            // Display with percentages
+            questions.forEach(q => {
+                const data = results[q];
+                const total = all.length || 1;
+                const sorted = Object.entries(data).filter(([_,v]) => v > 0).sort((a,b) => b[1]-a[1]);
+                
+                if(sorted.length > 0) {
+                    html += `<div class="question"><strong>${q}</strong>`;
+                    sorted.forEach(([f, votes], index) => {
+                        const percent = Math.round((votes/total)*100);
+                        const isWinner = index === 0;
+                        html += `
+                            <div class="chart">
+                                <div>${f}</div>
+                                <div class="bar"><div class="fill ${isWinner ? 'winner' : ''}" style="width:${percent}%"></div></div>
+                                <div class="percent">${percent}% <span class="vote-count">(${votes})</span></div>
+                            </div>
+                        `;
+                    });
+                    html += '</div>';
+                }
+            });
+            
+            document.getElementById('results-container').innerHTML = html || '<p>No submissions yet.</p>';
+        }
+        
+        // Navigation
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            document.querySelector(`.tab[onclick*="${id}"]`).classList.add('active');
+            
+            if(id === 'results') updateResults();
+            if(id === 'share') document.getElementById('filepath').textContent = window.location.href || 'https://yourusername.github.io/friendgame';
+        }
+        
+        // Copy instructions
+        function copyText() {
+            const text = `HOW TO PLAY "Who's Most Likely To":
+
+1. Open this link: ${window.location.href || "https://yourusername.github.io/friendgame"}
+2. Enter your name
+3. Answer all 24 questions
+4. Click "Submit"
+5. Click "View Results" to see combined percentages!
+
+Everyone must use the SAME link to see combined results!`;
+            
+            navigator.clipboard.writeText(text).then(() => {
+                document.getElementById('copied').style.display = 'block';
+                setTimeout(() => document.getElementById('copied').style.display = 'none', 2000);
+            });
+        }
+        
+        // Initialize
+        loadQuestions();
+    </script>
+</body>
+</html>
